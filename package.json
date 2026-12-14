@@ -1,0 +1,56 @@
+{
+  "name": "christmas-ascii",
+  "version": "1.0.0",
+  "description": "Animated hand-drawn Christmas cat with a live countdown",
+  "type": "module",
+  "main": "app/main.cjs",
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "app": "electron .",
+    "exe": "electron-builder --win nsis --publish never"
+  },
+  "keywords": [
+    "christmas",
+    "cat",
+    "animation",
+    "electron"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "ansi-escapes": "^7.0.0",
+    "chalk": "^5.3.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "string-width": "^7.2.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  },
+  "build": {
+    "appId": "com.seytl.christmas",
+    "productName": "MerryChristmas",
+    "files": [
+      "app/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": "nsis",
+      "artifactName": "MerryChristmas-Setup.${ext}"
+    },
+    "copyright": "Copyright © 2026 Anavion",
+    "publish": {
+      "provider": "github",
+      "owner": "GITHUB_KULLANICI_ADIN",
+      "repo": "merry-christmas"
+    }
+  },
+  "author": "Anavion",
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}
