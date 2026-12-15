@@ -94,7 +94,7 @@ function tree(x,y,s){
 }
 
 function cat(x,y,s){
-  const br=Math.sin(t*2.2)*2.5,blink=(t%3.7)<.14||meow>1.6;
+  const br=Math.sin(t*2.2)*2.5,blink=asleep||purr>0||(t%3.7)<.14||meow>1.6;
   g.save();g.translate(x,y);g.scale(s,s);
   ell(0,4,120,16,'#2a356055');
   line('#8d96aa',30,()=>{g.moveTo(60,-30);g.bezierCurveTo(140,-20,150,-80,120+Math.sin(t*2.6)*30,-135)});
@@ -118,7 +118,7 @@ function cat(x,y,s){
   line('#d93648',16,()=>{g.moveTo(-52,60);g.quadraticCurveTo(0,82,52,60)});
   ell(0,82,15,15,'#ffd45a');ell(0,88,3,3,'#8a6414');
   if(meow>0){g.fillStyle='#fff';g.beginPath();g.roundRect(95,-105,128,52,26);g.fill();
-    g.fillStyle='#2a2f55';g.font='600 26px "Segoe UI",sans-serif';g.textAlign='center';g.fillText('Meow!',159,-70)}
+    g.fillStyle='#2a2f55';g.font='600 26px "Segoe UI",sans-serif';g.textAlign='center';g.fillText('Meow :3',159,-70)}
   g.restore();
 }
 
@@ -147,8 +147,8 @@ function text(){
   const left=Math.max(0,Math.ceil((xmas-n)/1000)),d=Math.floor(left/86400);
   const two=v=>String(v).padStart(2,'0');
   g.textAlign='center';g.fillStyle='#dfe4ff';g.font='22px "Segoe Print","Ink Free",cursive';
-  g.fillText(left?`${d} ${d===1?'day':'days'} until Christmas`:'It is Christmas today!',W/2,114+size);
-  if(left){g.fillStyle='#ffe3a1';g.font='20px "Segoe Print","Ink Free",cursive';
+  g.fillText(left&&!party?`${d} ${d===1?'day':'days'} until Christmas`:'It is Christmas today!',W/2,114+size);
+  if(left&&!party){g.fillStyle='#ffe3a1';g.font='20px "Segoe Print","Ink Free",cursive';
     g.fillText(`${two(Math.floor(left/3600)%24)} hours  ${two(Math.floor(left/60)%60)} minutes  ${two(left%60)} seconds`,W/2,146+size)}
   g.font='14px "Segoe Print","Ink Free",cursive';g.fillStyle='#4b5890';
   g.fillText(`Click: meow   Space: pause   S: snow   H: hearts   L: lights   F: fullscreen   V: sound ${muted?'off':'on'}   ↑↓: volume`,W/2,H-12);
@@ -185,11 +185,106 @@ setInterval(()=>{
     nextAt+=len}
 },100);
 
+// Christmas Day party (T previews it), openable gifts, sleepy cat
+let preview=0,party=false,sparks=[],gift=null,asleep=false,touched=Date.now();
+const WISHES=['A warm hug is inside!','You are on the nice list ✨','One wish: make it count','Cocoa time! ☕','Santa says hi 🎅','Extra fish for the cat 🐟'];
+const scale=()=>Math.min(1,W/1100,H/740);
+function burst(x,y,n=60){const hue=R(0,360);for(let i=0;i<n;i++){const a=R(0,6.283),v=R(40,220);
+  sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,a:1,col:`hsl(${hue+R(-30,30)} 95% 70%)`})}}
+function effects(dt){
+  const d=new Date();preview=Math.max(0,preview-dt);
+  party=preview>0||(d.getMonth()===11&&d.getDate()===25);
+  if(party&&Math.random()<dt*2.2)burst(R(W*.08,W*.92),R(H*.1,H*.5));
+  for(const p of sparks){p.a-=dt*.6;p.vy+=70*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}
+  sparks=sparks.filter(p=>p.a>0);
+  if(gift&&(gift.life-=dt)<=0)gift=null;
+}
+function drawEffects(cx,cy,s){
+  for(const p of sparks){g.globalAlpha=Math.max(0,p.a);line(p.col,3,()=>{g.moveTo(p.x,p.y);g.lineTo(p.x-p.vx*.04,p.y-p.vy*.04)})}
+  g.globalAlpha=1;
+  if(asleep)for(let i=0;i<3;i++){const u=(t*.4+i/3)%1;g.globalAlpha=1-u;g.fillStyle='#fff';g.font=`${18+u*20}px "Segoe Print",cursive`;
+    g.fillText('z',cx+(90+u*60)*s,cy-(250+u*90)*s)}
+  g.globalAlpha=1;
+  if(gift){g.font='18px "Segoe Print","Ink Free",cursive';g.textAlign='center';
+    const w=g.measureText(gift.msg).width+36,x=Math.min(W-w/2-10,gift.x),y=gift.y;
+    sk([[x-w/2,y-48],[x+w/2,y-48],[x+w/2,y-8],[x+12,y-8],[x,y+6],[x-12,y-8],[x-w/2,y-8]],'#fffaf0',99,INK,2.5,1.5);
+    g.fillStyle=INK;g.fillText(gift.msg,x,y-22)}
+}
+function openGift(px,py){
+  const s=scale(),k=s*1.25,ox=W*.72,oy=H-50*s-20,lx=(px-ox)/k,ly=(py-oy)/k;
+  const hit=[[-112,46,40],[52,40,34],[88,48,48]].find(([a,w,h])=>lx>=a&&lx<=a+w&&ly>=-h&&ly<=12);
+  if(!hit)return false;
+  const x=ox+(hit[0]+hit[1]/2)*k,y=oy-(hit[2]+18)*k;
+  gift={x,y,life:3.5,msg:WISHES[Math.floor(R(0,WISHES.length))]};burst(x,y,28);return true;
+}
+const wake=()=>{touched=Date.now();asleep=false};
+
+// Santa flies by now and then (N calls him), and the cat purrs when stroked
+let santa=null,nextSanta=8,parcel=null,stroke=0,purr=0,purrSound=null;
+const santaY=x=>H*.38+Math.sin(x/130)*22;
+function visitors(dt){
+  if(!santa&&(nextSanta-=dt)<=0){santa={x:-200,dropped:false};nextSanta=R(30,50)}
+  if(santa&&(santa.x+=dt*(W+400)/13)>W+220)santa=null;
+  if(parcel){const ground=H-55*scale();
+    if(parcel.y<ground){parcel.vy+=260*dt;parcel.y=Math.min(ground,parcel.y+parcel.vy*dt);
+      if(parcel.y===ground){gift={x:parcel.x,y:ground-45,life:3.5,msg:WISHES[Math.floor(R(0,WISHES.length))]};burst(parcel.x,ground-20,24)}}
+    else if((parcel.life-=dt)<=0)parcel=null}
+  stroke=Math.max(0,stroke-dt*120);purr=Math.max(0,purr-dt);
+  if(!purr&&purrSound){purrSound.stop();purrSound=null}
+}
+function drawSanta(){
+  const k=Math.max(.55,scale());
+  if(santa){g.save();g.translate(santa.x,santaY(santa.x));g.scale(k,k);
+    line('#e8c36a',2,()=>{g.moveTo(-20,0);g.quadraticCurveTo(40,16,100,-4)});
+    sk(oval(105,0,30,15),'#9a6a45',401);sk(oval(137,-19,13,11,10),'#9a6a45',402);ell(150,-18,5,5,'#e8504a');
+    line('#e8c36a',3,()=>{g.moveTo(134,-28);g.lineTo(127,-48);g.moveTo(130,-39);g.lineTo(119,-44);g.moveTo(140,-28);g.lineTo(147,-48)});
+    for(const x of [86,98,118,128])line('#6d4a32',5,()=>{g.moveTo(x,10);g.lineTo(x+Math.sin(t*12+x)*9,30)});
+    sk(oval(-60,-28,22,24,10),'#7a5a8a',403);
+    sk(oval(-22,-24,18,22,10),'#c9444c',404);sk(oval(-20,-52,12,12,10),'#f2c9a8',405);
+    sk([[-32,-58],[-8,-60],[-34,-82]],'#c9444c',406);ell(-35,-83,6,6,'#fff');sk(oval(-16,-42,12,9,8),'#fff',407,INK,1.5);
+    sk([[-88,-18],[-66,-20],[-52,-2],[-6,-4],[4,-24],[18,-14],[6,16],[-72,16]],'#b8404a',408);
+    line('#e8c36a',4,()=>{g.moveTo(-84,26);g.lineTo(8,26);g.quadraticCurveTo(28,24,22,10)});
+    g.restore()}
+  if(parcel){const x=parcel.x,y=parcel.y;sk([[x-17,y],[x-17,y-30],[x+17,y-30],[x+17,y]],'#5683b8',420);
+    sk([[x-4,y],[x-4,y-30],[x+4,y-30],[x+4,y]],'#f6f1e4',421,INK,1.5,1)}
+  if(purr){g.fillStyle='#fff0c9';g.font='22px "Segoe Print","Ink Free",cursive';g.textAlign='center';
+    g.fillText('purrr…',W*.38-135*scale(),H-270*scale()+Math.sin(t*3)*3)}
+}
+function hitSanta(x,y){
+  const k=Math.max(.55,scale());
+  if(!santa||Math.abs(x-santa.x-20*k)>140*k||Math.abs(y-santaY(santa.x)+20*k)>70*k)return false;
+  if(!santa.dropped&&!parcel){santa.dropped=true;parcel={x:Math.max(30,Math.min(W-30,santa.x)),y:santaY(santa.x),vy:0,life:5}}
+  return true;
+}
+function pet(x,y,dist){
+  const s=scale(),cx=W*.38,cy=H-70*s-20;
+  if(Math.abs(x-cx)>100*s||y<cy-260*s||y>cy)return;
+  if((stroke+=Math.min(dist,30))<550)return;
+  purr=1.5;
+  if(!purrSound&&audio.state==='running'){const o=audio.createOscillator(),low=audio.createBiquadFilter(),amp=audio.createGain(),
+      l=audio.createOscillator(),d=audio.createGain(),fade=audio.createGain(),at=audio.currentTime;
+    o.type='triangle';o.frequency.value=52;low.type='lowpass';low.frequency.value=160;l.frequency.value=22;d.gain.value=.05;amp.gain.value=.1;
+    fade.gain.setValueAtTime(0,at);fade.gain.linearRampToValueAtTime(1,at+.6);
+    l.connect(d).connect(amp.gain);o.connect(low).connect(amp).connect(fade).connect(master);o.start();l.start();
+    purrSound={stop(){const end=audio.currentTime;fade.gain.setTargetAtTime(0,end,.15);o.stop(end+.7);l.stop(end+.7)}}}
+}
+
+// A synthesized meow: pitch rises then falls while the "mouth" filter closes (mee -> ow)
+function sayMeow(){
+  meow=1.8;audio.resume();
+  const at=audio.currentTime,o=audio.createOscillator(),mouth=audio.createBiquadFilter(),amp=audio.createGain(),p=R(.92,1.1);
+  o.type='sawtooth';mouth.type='bandpass';mouth.Q.value=4;
+  o.frequency.setValueAtTime(520*p,at);o.frequency.linearRampToValueAtTime(820*p,at+.16);o.frequency.exponentialRampToValueAtTime(430*p,at+.62);
+  mouth.frequency.setValueAtTime(900,at);mouth.frequency.linearRampToValueAtTime(1700,at+.18);mouth.frequency.exponentialRampToValueAtTime(650,at+.62);
+  amp.gain.setValueAtTime(0,at);amp.gain.linearRampToValueAtTime(.9,at+.08);amp.gain.setValueAtTime(.9,at+.32);amp.gain.exponentialRampToValueAtTime(.001,at+.66);
+  o.connect(mouth).connect(amp).connect(master);o.start(at);o.stop(at+.7);
+}
+
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000||0);last=now;
   const s=Math.min(1,W/1100,H/740),cx=W*.38,cy=H-70*s-20;
   if(!paused){
-    t+=dt;shown=Math.min(16,shown+dt*9);meow=Math.max(0,meow-dt);
+    t+=dt;effects(dt);visitors(dt);asleep=!party&&Date.now()-touched>30000;shown=Math.min(16,shown+dt*9);meow=Math.max(0,meow-dt);
     if(on.hearts&&Math.random()<dt*(meow?14:1.5))hearts.push({x:cx+(Math.random()<.5?-1:1)*R(105,175)*s,y:cy-R(80,240)*s,a:0,r:R(6,13)*s});
     hearts=hearts.filter(h=>(h.a+=dt/2.8)<1);
     for(const h of hearts){h.y-=45*dt;h.x+=Math.sin(h.a*9+h.r)*20*dt}
@@ -199,23 +294,27 @@ function frame(now){
   const snow=(front)=>{if(on.snow)for(const f of flakes)if((f.z>.75)===front){g.globalAlpha=.4+f.z*.6;{const X=f.x*W,Y=f.y*H,r=f.z*3.2;if(f.p<.9&&front)line('#fff',1.4,()=>{for(let k=0;k<3;k++){const a=k*1.05+t*.5+f.p,dx=Math.cos(a)*r*2,dy=Math.sin(a)*r*2;g.moveTo(X-dx,Y-dy);g.lineTo(X+dx,Y+dy)}});else ell(X,Y,r,r*.85,'#f4f6ff',f.p)}}g.globalAlpha=1};
   snow(false);
   hill(H*.87,10,'#eef3ff');
-  tree(W*.72,H-50*s-20,s*1.25);cat(cx,cy,s);
+  tree(W*.72,H-50*s-20,s*1.25);if(party)glow(W*.72,H-250*s,280*s,'#ffd86a55');cat(cx,cy-(party?Math.abs(Math.sin(t*6))*34*s:0),s);
   if(on.hearts)for(const h of hearts)heart(h.x,h.y,h.r,Math.sin(h.a*Math.PI));
   snow(true);
   if(on.lights)garland();
   grain();
   text();
+  drawEffects(cx,cy,s);
+  drawSanta();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY});
-addEventListener('click',()=>{audio.resume();meow=1.8});
+addEventListener('mousemove',e=>{wake();pet(e.clientX,e.clientY,Math.hypot(e.clientX-mx,e.clientY-my));mx=e.clientX;my=e.clientY});
+addEventListener('click',e=>{audio.resume();wake();if(!hitSanta(e.clientX,e.clientY)&&!openGift(e.clientX,e.clientY))sayMeow()});
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();
-  audio.resume();
-  if(k==='v'){muted=!muted;setSound()}
+  audio.resume();wake();
+  if(k==='n'){nextSanta=0}
+  else if(k==='t')preview=12;
+  else if(k==='v'){muted=!muted;setSound()}
   else if(k==='arrowup'||k==='arrowdown'){volume=Math.max(.1,Math.min(1,volume+(k==='arrowup'?.1:-.1)));muted=false;setSound()}
   else if(k===' ')paused=!paused;else if(k==='s')on.snow=!on.snow;else if(k==='h')on.hearts=!on.hearts;
-  else if(k==='l')on.lights=!on.lights;else if(k==='m')meow=1.8;
+  else if(k==='l')on.lights=!on.lights;else if(k==='m')sayMeow();
   else if(k==='f')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
   else if(k==='escape')close()});
 </script>
